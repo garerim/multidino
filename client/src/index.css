@@ -401,8 +401,84 @@ h2 { font-size: 17px; margin-bottom: 16px; }
   border-radius: 12px;
   overflow: hidden;
   position: relative;
+  transition: opacity 0.4s, filter 0.4s;
 }
 .track-card.dead { opacity: 0.45; filter: grayscale(0.6); }
+.track-card.me {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.4), 0 0 24px rgba(59, 130, 246, 0.18);
+}
+.game-main .game-wrap { cursor: pointer; user-select: none; }
+
+/* HUD */
+.hud-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.speed-meter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.speed-track {
+  width: 170px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.speed-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  box-shadow: 0 0 10px var(--glow);
+  transition: width 0.6s ease;
+}
+.level-flash {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--accent-2);
+  animation: levelPulse 0.55s ease;
+}
+@keyframes levelPulse {
+  0% { transform: scale(1.7); text-shadow: 0 0 20px var(--glow); }
+  100% { transform: scale(1); }
+}
+
+.commentary-text {
+  display: inline-block;
+  animation: comSlide 0.35s ease;
+}
+@keyframes comSlide {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+.shake {
+  animation: shakeAnim 0.45s ease;
+}
+@keyframes shakeAnim {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-7px, 4px); }
+  40% { transform: translate(6px, -5px); }
+  60% { transform: translate(-5px, 3px); }
+  80% { transform: translate(3px, -2px); }
+}
+
+.spectator-banner {
+  background: rgba(139, 92, 246, 0.1);
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  color: #c4b5fd;
+  padding: 9px 14px;
+  border-radius: 10px;
+  text-align: center;
+  font-weight: 600;
+  font-size: 14px;
+  animation: comSlide 0.35s ease;
+}
 .track-head {
   display: flex;
   justify-content: space-between;
