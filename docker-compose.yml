@@ -1,0 +1,24 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: multidino-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: multidino
+      MYSQL_USER: multidino
+      MYSQL_PASSWORD: multidino
+    ports:
+      - "3306:3306"
+    volumes:
+      - multidino_data:/var/lib/mysql
+      # Importé automatiquement au tout premier démarrage du conteneur.
+      - ./server/db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  multidino_data:
