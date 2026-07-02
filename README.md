@@ -11,7 +11,7 @@ conception complète.
 | Frontend | React + Vite + TypeScript, Canvas, Socket.io-client, React Router |
 | Backend | Node.js + Express + Socket.io + TypeScript, JWT, bcryptjs |
 | Base de données | MySQL 8 |
-| IA | Commentateur en direct via Ollama (modèle léger + fallback) |
+| IA | Commentateur en direct (anglais) via LM Studio + voix locale Kokoro-82M |
 
 ## Structure
 
@@ -28,7 +28,7 @@ multidino/
 
 - Node.js 20+
 - MySQL 8 (via Docker recommandé)
-- (Optionnel) [Ollama](https://ollama.com) pour le commentateur IA
+- (Optionnel) [LM Studio](https://lmstudio.ai) pour le commentateur IA
 
 ## Base de données
 
@@ -76,15 +76,26 @@ navigateur) et rejoins avec le code.
 
 ## Commentateur IA
 
-Le backend appelle Ollama (`OLLAMA_URL`, `OLLAMA_MODEL` dans `.env`).
+Le backend appelle une **API compatible OpenAI** (`LLM_URL`, `LLM_MODEL` dans
+`.env`) — LM Studio par défaut :
 
-```bash
-ollama pull llama3.2:1b
-```
+1. Dans LM Studio, télécharge le modèle (ex : `google/gemma-4-e2b`).
+2. Onglet **Developer** → **Start Server** (port 1234 par défaut).
+3. Vérifie que `LLM_MODEL` correspond à l'identifiant API affiché par LM Studio.
 
-Si Ollama est indisponible ou trop lent (timeout `AI_TIMEOUT_MS`), des phrases
+Si le LLM est indisponible ou trop lent (timeout `AI_TIMEOUT_MS`), des phrases
 pré-écrites prennent le relais : la fonctionnalité ne casse jamais. Pour la
-désactiver : `AI_ENABLED=false`.
+désactiver : `AI_ENABLED=false`. (Ollama fonctionne aussi :
+`LLM_URL=http://localhost:11434/v1`.)
+
+**Voix du commentateur** : le serveur génère l'audio **en local** avec le modèle
+**Kokoro-82M** (`kokoro-js`, voix `af_heart` configurable via `TTS_VOICE`) et le
+diffuse à tous les joueurs par WebSocket. ⚠️ Kokoro-js ne supporte que
+l'anglais : **les commentaires sont générés en anglais**. Le modèle (~90 Mo) se
+télécharge au premier démarrage du serveur ; la génération prend ~7-8 s par
+phrase sur CPU (cadence des commentaires adaptée en conséquence). En cas
+d'indisponibilité, le navigateur bascule sur sa Web Speech API locale.
+Activation : case « Commentateur vocal » dans le **Profil**, ou bouton 🔇/🔊 en jeu.
 
 ## Contrôles
 

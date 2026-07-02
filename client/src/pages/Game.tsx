@@ -10,6 +10,8 @@ import { useSocket } from '../hooks/useSocket';
 import { useAuth } from '../context/AuthContext';
 import { drawTrack, GROUND_Y, PLAYER_COLORS, TrackFX } from '../game/render';
 import { Chat } from '../components/Chat';
+import { getCommentaryVoices, shortVoiceName, speak, stopSpeaking } from '../lib/tts';
+import { useVoicePrefs } from '../hooks/useVoicePrefs';
 
 /** Retard de rendu (ms) : on affiche ~1,5 tick en arrière pour interpoler. */
 const INTERP_DELAY_MS = 50;
@@ -44,6 +46,52 @@ export function Game() {
   const [results, setResults] = useState<GameResults | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [shake, setShake] = useState(false);
+  const { enabled: voiceOn, voiceURI, setEnabled: setVoiceOn, setVoiceURI } = useVoicePrefs();
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const voiceOnRef = useRef(voiceOn);
+  voiceOnRef.current = voiceOn;
+  const voiceURIRef = useRef(voiceURI);
+  voiceURIRef.current = voiceURI;
+
+  // Lecture de l'audio TTS envoyé par le serveur (MP3).
+  const latestCommentaryIdRef = useRef<string | null>(null);
+  const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
+  const speechFallbackTimerRef = useRef<number | null>(null);
+
+  const stopAudio = useCallback(() => {
+    audioElRef.current?.pause();
+    audioElRef.current = null;
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+    }
+    if (speechFallbackTimerRef.current !== null) {
+      window.clearTimeout(speechFallbackTimerRef.current);
+      speechFallbackTimerRef.current = null;
+    }
+  }, []);
+
+  const playAudio = useCallback(
+    (buffer: ArrayBuffer) => {
+      stopAudio();
+      stopSpeaking();
+      const url = URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+      audioUrlRef.current = url;
+      const el = new Audio(url);
+      audioElRef.current = el;
+      void el.play().catch(() => undefined);
+    },
+    [stopAudio],
+  );
+
+  // Charge la liste des voix de secours (arrive parfois en différé).
+  useEffect(() => {
+    const load = () => setVoices(getCommentaryVoices());
+    load();
+    window.speechSynthesis?.addEventListener('voiceschanged', load);
+    return () => window.speechSynthesis?.removeEventListener('voiceschanged', load);
+  }, []);
 
   const applyOrder = useCallback(
     (slots: Slot[]) => {
@@ -70,7 +118,33 @@ export function Game() {
       }
     };
 
-    const onCommentary = (c: Commentary) => setCommentary(c);
+    const onCommentary = (c: Commentary) => {
+      setCommentary(c);
+      latestCommentaryIdRef.current = c.id;
+      if (!voiceOnRef.current) return;
+      if (c.hasAudio) {
+        // L'audio serveur suit (~7-8 s de génération Kokoro) ; Web Speech en
+        // secours seulement s'il n'arrive vraiment pas.
+        if (speechFallbackTimerRef.current !== null) {
+          window.clearTimeout(speechFallbackTimerRef.current);
+        }
+        speechFallbackTimerRef.current = window.setTimeout(() => {
+          if (voiceOnRef.current && latestCommentaryIdRef.current === c.id) {
+            speak(c.text, voiceURIRef.current);
+          }
+        }, 13000);
+      } else {
+        speak(c.text, voiceURIRef.current);
+      }
+    };
+    const onCommentaryAudio = ({ id, audio }: { id: string; audio: ArrayBuffer }) => {
+      if (id !== latestCommentaryIdRef.current) return; // commentaire dépassé
+      if (speechFallbackTimerRef.current !== null) {
+        window.clearTimeout(speechFallbackTimerRef.current);
+        speechFallbackTimerRef.current = null;
+      }
+      if (voiceOnRef.current) playAudio(audio);
+    };
     const onOver = (r: GameResults) => setResults(r);
     const onCountdown = (p: { seconds: number }) => {
       setCountdown(p.seconds);
@@ -109,6 +183,7 @@ export function Game() {
 
     socket.on('game:state', onState);
     socket.on('commentary', onCommentary);
+    socket.on('commentary:audio', onCommentaryAudio);
     socket.on('game:over', onOver);
     socket.on('game:countdown', onCountdown);
     socket.on('game:started', onStarted);
@@ -116,12 +191,21 @@ export function Game() {
     return () => {
       socket.off('game:state', onState);
       socket.off('commentary', onCommentary);
+      socket.off('commentary:audio', onCommentaryAudio);
       socket.off('game:over', onOver);
       socket.off('game:countdown', onCountdown);
       socket.off('game:started', onStarted);
       socket.off('game:eliminated', onEliminated);
     };
-  }, [socket, user, applyOrder]);
+  }, [socket, user, applyOrder, playAudio]);
+
+  // Coupe la voix quand on quitte la page de jeu.
+  useEffect(() => {
+    return () => {
+      stopSpeaking();
+      stopAudio();
+    };
+  }, [stopAudio]);
 
   // --- Contrôles clavier (sans auto-répétition) ---
   useEffect(() => {
@@ -238,6 +322,39 @@ export function Game() {
           <span key={commentary?.id ?? 'idle'} className="commentary-text">
             {commentary?.text ?? 'Le commentateur chauffe sa voix…'}
           </span>
+          <span className="spacer" />
+          {voiceOn && voices.length > 0 && (
+            <select
+              className="voice-select"
+              value={voiceURI ?? voices[0]?.voiceURI}
+              onChange={(e) => {
+                const uri = e.target.value;
+                setVoiceURI(uri);
+                speak('Mic check, one two! What an incredible dodge!', uri);
+              }}
+              title="Choisir la voix du commentateur"
+            >
+              {voices.map((v) => (
+                <option key={v.voiceURI} value={v.voiceURI}>
+                  {shortVoiceName(v)}
+                </option>
+              ))}
+            </select>
+          )}
+          <button
+            className="voice-toggle"
+            title={voiceOn ? 'Couper la voix' : 'Activer la voix du commentateur'}
+            onClick={() => {
+              const next = !voiceOn;
+              setVoiceOn(next);
+              if (!next) {
+                stopSpeaking();
+                stopAudio();
+              }
+            }}
+          >
+            {voiceOn ? '🔊' : '🔇'}
+          </button>
         </div>
 
         <div className="hud-row">

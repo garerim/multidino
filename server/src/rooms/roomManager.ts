@@ -212,7 +212,10 @@ export class RoomManager {
     room.status = 'en_cours';
     void roomsRepo.setRoomStatus(room.dbId, 'en_cours');
 
-    room.commentator = new Commentator((c) => this.io.to(room.code).emit('commentary', c));
+    room.commentator = new Commentator(
+      (c) => this.io.to(room.code).emit('commentary', c),
+      (id, audio) => this.io.to(room.code).emit('commentary:audio', { id, audio }),
+    );
     room.engine = new GameEngine(
       [...room.players.values()].map((p) => ({ userId: p.userId, pseudo: p.pseudo })),
       {

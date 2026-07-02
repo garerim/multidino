@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import { config } from '../config';
 import type { Commentary } from '@shared/types';
 import type { CommentaryEvent } from '../game/engine';
+import { synthesize } from './tts';
 
 const PRIORITY: Record<CommentaryEvent['type'], number> = {
   over: 5,
@@ -12,70 +13,82 @@ const PRIORITY: Record<CommentaryEvent['type'], number> = {
   levelup: 1,
 };
 
-/** Délai minimal entre deux commentaires (anti-spam + soulage Ollama). */
+/** Délai minimal entre deux commentaires (anti-spam + soulage le LLM). */
 const COOLDOWN_MS = 3500;
+/** Cadence ralentie quand le TTS est actif : Kokoro met ~7-8 s par phrase sur CPU. */
+const TTS_COOLDOWN_MS = 9000;
 
-/** Phrases de secours si Ollama est lent / indisponible. */
+/** Phrases de secours si le LLM est lent / indisponible (anglais pour le TTS). */
 const FALLBACK: Record<CommentaryEvent['type'], string[]> = {
-  start: ['C\'est parti pour MultiDino, que le meilleur survive !', 'Les dinos sont sur la ligne, ça démarre fort !'],
-  elimination: ['Et un dino de moins, la partie se resserre !', 'Élimination brutale, il fallait sauter !'],
-  duel: ['Plus que deux en piste, le titre se joue maintenant !', 'Duel au sommet, le suspense est total !'],
-  levelup: ['Ça accélère, accrochez-vous bien !', 'La vitesse grimpe d\'un cran, attention aux réflexes !'],
-  dodge: ['Quelle esquive, passé à un cheveu de l\'obstacle !', 'Sang-froid impressionnant sur ce saut !'],
-  over: ['Et voilà, on tient notre vainqueur, quelle partie !', 'Game over, le dernier dino debout l\'emporte !'],
+  start: ['Here we go, may the best dino survive!', 'Dinos on the starting line, and it\'s on!'],
+  elimination: ['And one dino bites the dust, the field is shrinking!', 'Brutal elimination, that jump came way too late!'],
+  duel: ['Only two left on track, it\'s title time!', 'Final showdown, the tension is unbearable!'],
+  levelup: ['Things are speeding up, hold on tight!', 'The pace just went up a notch, reflexes on deck!'],
+  dodge: ['What a dodge, inches away from disaster!', 'Ice-cold nerves on that jump!'],
+  over: ['And that\'s the game, we have our champion!', 'Game over, the last dino standing takes it all!'],
 };
 
 function pickFallback(event: CommentaryEvent): string {
   const bank = FALLBACK[event.type];
   const line = bank[Math.floor(Math.random() * bank.length)];
   if (event.subject && (event.type === 'elimination' || event.type === 'duel')) {
-    return `${event.subject} est éliminé ! ${line}`;
+    return `${event.subject} is out! ${line}`;
   }
   if (event.subject && event.type === 'over') {
-    return `${event.subject} remporte la partie ! ${line}`;
+    return `${event.subject} wins the game! ${line}`;
   }
   if (event.subject && event.type === 'dodge') {
-    return `${event.subject} : ${line}`;
+    return `${event.subject}: ${line}`;
   }
   return line;
 }
 
-function buildPrompt(event: CommentaryEvent): string {
-  const lines = [
-    'Tu es un commentateur sportif e-sport pour MultiDino, une course de dinosaures',
-    'où il faut éviter des obstacles. Commente l\'événement en UNE phrase courte,',
-    'fun et percutante, en français. N\'invente pas de faits hors du contexte.',
-    '',
-    `Événement : ${event.type.toUpperCase()}`,
-  ];
-  if (event.subject) lines.push(`Joueur concerné : ${event.subject}`);
-  lines.push(`Survivants restants : ${event.survivors.join(', ') || 'aucun'}`);
-  lines.push(`Palier de vitesse : ${event.level} / 10`);
+const SYSTEM_PROMPT = [
+  'You are an energetic e-sports commentator for MultiDino, a dinosaur running',
+  'game where players dodge obstacles. React to the event with ONE short, fun,',
+  'punchy sentence, in English. Do not invent facts beyond the provided context.',
+  'Reply with the sentence only — no quotes, no preamble.',
+].join(' ');
+
+function buildUserPrompt(event: CommentaryEvent): string {
+  const lines = [`Event: ${event.type.toUpperCase()}`];
+  if (event.subject) lines.push(`Player involved: ${event.subject}`);
+  lines.push(`Remaining survivors: ${event.survivors.join(', ') || 'none'}`);
+  lines.push(`Speed level: ${event.level} / 10`);
   return lines.join('\n');
 }
 
-async function callOllama(event: CommentaryEvent): Promise<string | null> {
+/** Appelle une API compatible OpenAI (LM Studio, Ollama en mode /v1, etc.). */
+async function callLLM(event: CommentaryEvent): Promise<string | null> {
   if (!config.ai.enabled) return null;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), config.ai.timeoutMs);
   try {
-    const res = await fetch(`${config.ai.ollamaUrl}/api/generate`, {
+    const res = await fetch(`${config.ai.url}/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: config.ai.model,
-        prompt: buildPrompt(event),
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'user', content: buildUserPrompt(event) },
+        ],
+        max_tokens: 60,
+        temperature: 0.9,
         stream: false,
-        options: { num_predict: 60, temperature: 0.9 },
       }),
       signal: controller.signal,
     });
     if (!res.ok) return null;
-    const data = (await res.json()) as { response?: string };
-    const text = data.response?.trim();
+    const data = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const text = data.choices?.[0]?.message?.content
+      ?.trim()
+      .replace(/^["«\s]+|["»\s]+$/g, '');
     return text && text.length > 0 ? text : null;
   } catch {
-    return null; // timeout ou Ollama indisponible → fallback
+    return null; // timeout ou LLM indisponible → fallback
   } finally {
     clearTimeout(timeout);
   }
@@ -91,7 +104,10 @@ export class Commentator {
   private flushScheduled = false;
   private stopped = false;
 
-  constructor(private broadcast: (c: Commentary) => void) {}
+  constructor(
+    private broadcast: (c: Commentary) => void,
+    private broadcastAudio?: (id: string, audio: ArrayBuffer) => void,
+  ) {}
 
   handle(event: CommentaryEvent): void {
     if (this.stopped) return;
@@ -120,11 +136,26 @@ export class Commentator {
     this.pending = null;
     if (!event) return;
 
-    this.cooldownUntil = Date.now() + COOLDOWN_MS;
+    this.cooldownUntil =
+      Date.now() + (config.tts.enabled ? TTS_COOLDOWN_MS : COOLDOWN_MS);
 
-    const text = (await callOllama(event)) ?? pickFallback(event);
+    const text = (await callLLM(event)) ?? pickFallback(event);
     if (this.stopped) return;
-    this.broadcast({ id: randomUUID(), text, at: Date.now() });
+    const id = randomUUID();
+    const hasAudio = config.tts.enabled && !!this.broadcastAudio;
+    this.broadcast({ id, text, at: Date.now(), hasAudio });
+
+    // Audio TTS en arrière-plan : le texte part tout de suite, la voix suit.
+    if (hasAudio) {
+      void synthesize(text).then((buf) => {
+        if (!buf || this.stopped) return;
+        const audio = buf.buffer.slice(
+          buf.byteOffset,
+          buf.byteOffset + buf.byteLength,
+        ) as ArrayBuffer;
+        this.broadcastAudio!(id, audio);
+      });
+    }
 
     if (this.pending) this.scheduleFlush();
   }

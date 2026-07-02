@@ -140,6 +140,8 @@ export interface Commentary {
   id: string;
   text: string;
   at: number; // epoch ms
+  /** true si le serveur va envoyer l'audio TTS de ce commentaire. */
+  hasAudio?: boolean;
 }
 
 // ---------- Constantes de dimensions du jeu (partagées rendu/physique) ----------
@@ -179,6 +181,8 @@ export interface ServerToClientEvents {
 
   'chat:message': (message: ChatMessage) => void;
   'commentary': (commentary: Commentary) => void;
+  /** Audio MP3 du commentaire (TTS serveur), envoyé après le texte. */
+  'commentary:audio': (payload: { id: string; audio: ArrayBuffer }) => void;
 }
 
 /** Événements émis par le client vers le serveur. */

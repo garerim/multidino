@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { PlayerStats } from '@shared/types';
 import { api } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
+import { getCommentaryVoices, shortVoiceName, speak, stopSpeaking } from '../lib/tts';
+import { useVoicePrefs } from '../hooks/useVoicePrefs';
 
 function formatMs(ms: number): string {
   if (ms <= 0) return '—';
@@ -83,6 +85,8 @@ export function Profile() {
           )}
         </div>
 
+        <VoiceSettings />
+
         <div className="card">
           <h2>⚙️ Modifier mon profil</h2>
           <form onSubmit={onSave} className="stack" style={{ maxWidth: 420 }}>
@@ -105,6 +109,79 @@ export function Profile() {
             </button>
           </form>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function VoiceSettings() {
+  const { enabled, voiceURI, setEnabled, setVoiceURI } = useVoicePrefs();
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+
+  // Charge la liste des voix de secours (arrive parfois en différé).
+  useEffect(() => {
+    const load = () => setVoices(getCommentaryVoices());
+    load();
+    window.speechSynthesis?.addEventListener('voiceschanged', load);
+    return () => {
+      window.speechSynthesis?.removeEventListener('voiceschanged', load);
+      stopSpeaking();
+    };
+  }, []);
+
+  const selected = voiceURI ?? voices[0]?.voiceURI ?? '';
+
+  return (
+    <div className="card">
+      <h2>🎙️ Commentateur vocal</h2>
+      <div className="stack" style={{ maxWidth: 460 }}>
+        <label className="voice-switch">
+          <input
+            type="checkbox"
+            checked={enabled}
+            onChange={(e) => {
+              setEnabled(e.target.checked);
+              if (!e.target.checked) stopSpeaking();
+            }}
+          />
+          <span>Lire les commentaires à voix haute pendant la partie</span>
+        </label>
+
+        <div className="field" style={{ marginBottom: 0 }}>
+          <label>Voix de secours (navigateur, anglaise)</label>
+          <div className="row">
+            <select
+              className="voice-select-form"
+              value={selected}
+              disabled={!enabled || voices.length === 0}
+              onChange={(e) => setVoiceURI(e.target.value)}
+            >
+              {voices.length === 0 && <option>Aucune voix française trouvée</option>}
+              {voices.map((v) => (
+                <option key={v.voiceURI} value={v.voiceURI}>
+                  {shortVoiceName(v)}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="secondary"
+              disabled={!enabled || voices.length === 0}
+              onClick={() =>
+                speak('And DinoKing grazes the cactus, what an incredible dodge!', selected)
+              }
+            >
+              ▶ Écouter
+            </button>
+          </div>
+        </div>
+
+        <p className="muted" style={{ fontSize: 13 }}>
+          Le commentateur parle <strong>anglais</strong> : la voix principale est
+          générée en local par le serveur (modèle Kokoro). La voix de secours du
+          navigateur n'est utilisée que si l'audio serveur n'arrive pas. Réglage
+          enregistré sur ce navigateur.
+        </p>
       </div>
     </div>
   );

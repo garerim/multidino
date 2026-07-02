@@ -29,8 +29,16 @@ export const config = {
 
   ai: {
     enabled: (process.env.AI_ENABLED ?? 'true') === 'true',
-    ollamaUrl: process.env.OLLAMA_URL ?? 'http://localhost:11434',
-    model: process.env.OLLAMA_MODEL ?? 'llama3.2:1b',
-    timeoutMs: Number(process.env.AI_TIMEOUT_MS ?? 1500),
+    /** URL de base d'une API compatible OpenAI (LM Studio : http://localhost:1234/v1). */
+    url: process.env.LLM_URL ?? 'http://localhost:1234/v1',
+    model: process.env.LLM_MODEL ?? 'google/gemma-4-e2b',
+    timeoutMs: Number(process.env.AI_TIMEOUT_MS ?? 3000),
+  },
+
+  tts: {
+    enabled: (process.env.TTS_ENABLED ?? 'true') === 'true',
+    /** Voix Kokoro anglaise (ex : af_heart, af_bella, am_michael, am_fenrir). */
+    voice: process.env.TTS_VOICE ?? 'af_heart',
+    timeoutMs: Number(process.env.TTS_TIMEOUT_MS ?? 12000),
   },
 } as const;
