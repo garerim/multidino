@@ -43,6 +43,11 @@ export function registerSocketHandlers(io: AppServer): void {
         await manager.joinRoom(upper, user);
         await socket.join(upper);
         socket.data.roomCode = upper;
+        // Le broadcast déclenché par joinRoom part avant que ce socket ne soit
+        // membre de la room : on lui renvoie l'état directement, sinon le
+        // nouvel arrivant ne voit rien tant que personne d'autre n'agit.
+        const state = manager.getState(upper);
+        if (state) socket.emit('room:state', state);
       } catch (err) {
         fail((err as Error).message);
       }
