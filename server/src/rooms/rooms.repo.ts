@@ -39,12 +39,21 @@ export async function saveGame(input: {
     );
     const partieId = partieRes.insertId;
 
-    for (const r of input.results) {
+    // Insertion groupée : une seule requête quel que soit le nombre de joueurs.
+    if (input.results.length > 0) {
       await conn.query(
         `INSERT INTO participation
            (utilisateur_id, partie_id, temps_survie, classement, est_gagnant)
-         VALUES (?, ?, ?, ?, ?)`,
-        [r.userId, partieId, Math.round(r.survivalMs), r.rank, r.isWinner ? 1 : 0],
+         VALUES ?`,
+        [
+          input.results.map((r) => [
+            r.userId,
+            partieId,
+            Math.round(r.survivalMs),
+            r.rank,
+            r.isWinner ? 1 : 0,
+          ]),
+        ],
       );
     }
 
