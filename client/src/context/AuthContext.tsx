@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { PublicUser } from '@shared/types';
-import { api, setAuthToken } from '../lib/api';
+import { api, setAuthToken, setOnUnauthorized } from '../lib/api';
 import { connectSocket, disconnectSocket } from '../lib/socket';
 
 const TOKEN_KEY = 'multidino_token';
@@ -47,6 +47,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     disconnectSocket();
   }, []);
+
+  // Token expiré détecté sur n'importe quel appel API → déconnexion propre
+  // (ProtectedRoute redirige alors vers /login).
+  useEffect(() => {
+    setOnUnauthorized(logout);
+    return () => setOnUnauthorized(null);
+  }, [logout]);
 
   // Restaure la session au chargement.
   useEffect(() => {

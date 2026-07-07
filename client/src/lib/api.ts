@@ -15,6 +15,13 @@ export function setAuthToken(token: string | null): void {
   authToken = token;
 }
 
+/** Appelé quand l'API répond 401 alors qu'une session est active (token expiré). */
+let onUnauthorized: (() => void) | null = null;
+
+export function setOnUnauthorized(cb: (() => void) | null): void {
+  onUnauthorized = cb;
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -26,6 +33,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const data = res.status === 204 ? null : await res.json().catch(() => null);
 
   if (!res.ok) {
+    // Session expirée en cours d'utilisation : on déclenche la déconnexion
+    // propre (purge token + état) au lieu de laisser l'app dans un état bancal.
+    if (res.status === 401 && authToken) {
+      onUnauthorized?.();
+    }
     const message = (data as { error?: string } | null)?.error ?? 'Erreur réseau';
     throw new Error(message);
   }
