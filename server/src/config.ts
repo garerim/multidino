@@ -29,8 +29,8 @@ export const config = {
 
   ai: {
     enabled: (process.env.AI_ENABLED ?? 'true') === 'true',
-    ollamaUrl: process.env.OLLAMA_URL ?? 'http://localhost:11434',
-    model: process.env.OLLAMA_MODEL ?? 'llama3.2:1b',
+    lmStudioUrl: process.env.LMSTUDIO_URL ?? 'http://localhost:1234',
+    model: process.env.LMSTUDIO_MODEL ?? 'google/gemma-4-e2b',
     timeoutMs: Number(process.env.AI_TIMEOUT_MS ?? 1500),
   },
 } as const;

@@ -27,7 +27,7 @@ Backlog personnel, priorisé du plus critique au bonus :
 | 1 | 🔴 Critique | Vérifier le parcours complet : inscription → lobby → room → partie → résultats | ✅ Fait |
 | 2 | 🔴 Critique | Refonte des visuels du gameplay (rendu canvas : dinos, obstacles, décor, effets) | ✅ Fait — commit `6830560` |
 | 3 | 🟠 Important | Corriger le scroll parasite sur la vue de jeu | ✅ Fait — commit `38dcc36` |
-| 4 | 🟡 Secondaire | Fiabiliser le commentateur IA (fallback si Ollama indisponible) | ✅ Fait (timeout + phrases de secours) |
+| 4 | 🟡 Secondaire | Fiabiliser le commentateur IA (fallback si LM Studio indisponible) | ✅ Fait (timeout + phrases de secours) |
 | 5 | 🟢 Bonus | Rematch en fin de partie sans repasser par le lobby | ✅ Fait (`game:rematch`) |
 | 6 | 🟢 Bonus | Mode solo d'entraînement (démo/test sans 2e joueur) | ✅ Fait (« Lancer en solo ») |
 | 7 | ⚪ Reporté | Déconnexion automatique sur 401 en cours de session (aujourd'hui gérée au chargement) | ➡️ Piste d'évolution |
@@ -51,7 +51,7 @@ Backlog personnel, priorisé du plus critique au bonus :
 
 ### Fonctionnalités secondaires et bonus opérationnelles
 
-- **Commentateur IA en direct** : un LLM local (Ollama) commente la partie en
+- **Commentateur IA en direct** : un LLM local (LM Studio, `google/gemma-4-e2b`) commente la partie en
   temps réel via WebSocket (voir [07-fonctionnalite-ia.md](07-fonctionnalite-ia.md)).
 - **Chat de room** : discussion en salon d'attente et pendant la partie.
 - **Rematch** : relancer une partie depuis l'écran de résultats.
@@ -86,7 +86,7 @@ Conformément à la consigne « mocker les données ou les comportements si beso
 
 | Risque en live | Parade prévue dans le code |
 |---|---|
-| Ollama lent ou absent | Le commentateur bascule sur des **phrases pré-écrites** (timeout 1,5 s, `AI_ENABLED=false` possible) : la démo ne dépend jamais du LLM |
+| LM Studio lent ou absent | Le commentateur bascule sur des **phrases pré-écrites** (timeout 1,5 s, `AI_ENABLED=false` possible) : la démo ne dépend jamais du LLM |
 | Pas de deuxième joueur / deuxième machine | **Mode solo** : l'hôte lance seul une partie d'entraînement |
 | Classement vide (base fraîche) | L'état « vide » est un état géré et présentable (« Sois le premier… ») ; sinon, une partie solo pré-démo alimente les stats |
 | Panne réseau/API en live | Les erreurs sont **affichées proprement** (bandeaux) : même un échec reste montrable et illustre la gestion d'état |

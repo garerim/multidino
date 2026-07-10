@@ -30,9 +30,9 @@ Commentateur IA en direct, chat de room, classement persisté.
 ┌─────────┐ ──────────► │       SERVEUR        │ ───────► │ MySQL 8 │
 │ CLIENT  │             │ Node + Express       │          │ (Docker)│
 │ React + │ ◄─────────► │ + Socket.IO          │          └─────────┘
-│ Vite    │  WebSocket  │ moteur de jeu 30 t/s │   HTTP   ┌─────────┐
-└─────────┘   (30 Hz)   └──────────────────────┘ ───────► │ Ollama  │
-                                                (optionnel)└─────────┘
+│ Vite    │  WebSocket  │ moteur de jeu 30 t/s │   HTTP   ┌───────────┐
+└─────────┘   (30 Hz)   └──────────────────────┘ ───────► │ LM Studio │
+                                                (optionnel)└───────────┘
 ```
 
 | Couche | Techno |
@@ -40,7 +40,7 @@ Commentateur IA en direct, chat de room, classement persisté.
 | Frontend | React 18 + Vite + TypeScript, Canvas, socket.io-client, React Router |
 | Backend | Node.js + Express + Socket.IO + TypeScript, JWT (`jsonwebtoken`), bcryptjs, Zod |
 | Base de données | MySQL 8 (conteneur Docker, schéma auto-importé) |
-| IA (optionnel) | Ollama en local — modèle léger + phrases de secours si indisponible |
+| IA (optionnel) | LM Studio en local (API compatible OpenAI) — modèle `google/gemma-4-e2b` + phrases de secours si indisponible |
 
 ```
 multidino/
@@ -55,7 +55,7 @@ multidino/
 ```
 
 **Aucun service payant, aucune clé d'API tierce, aucun BaaS** : tout tourne en
-local ou sur votre propre serveur. Le seul service externe est Ollama
+local ou sur votre propre serveur. Le seul service externe est LM Studio
 (gratuit, local) et il est **facultatif** — sans lui, le commentateur bascule
 sur des phrases pré-écrites.
 
@@ -65,7 +65,7 @@ sur des phrases pré-écrites.
 |---|---|---|
 | [Node.js](https://nodejs.org) | 20 ou + | Backend et build frontend |
 | [Docker](https://www.docker.com/products/docker-desktop/) | récent | Conteneur MySQL (sinon MySQL 8 natif) |
-| [Ollama](https://ollama.com) | — | *Optionnel* : commentateur IA |
+| [LM Studio](https://lmstudio.ai) | — | *Optionnel* : commentateur IA |
 
 ## Configuration — variables d'environnement
 
@@ -82,9 +82,9 @@ sur des phrases pré-écrites.
 | `DB_NAME` | `multidino` | Nom de la base | — |
 | `JWT_SECRET` | *(valeur de dev)* | Clé de signature des tokens | ⚠️ **Oui, impérativement** (voir ci-dessous) |
 | `JWT_EXPIRES_IN` | `7d` | Durée de vie des tokens | à votre goût |
-| `AI_ENABLED` | `true` | Active le commentateur IA | `false` si pas d'Ollama |
-| `OLLAMA_URL` | `http://localhost:11434` | URL de l'instance Ollama | si distant |
-| `OLLAMA_MODEL` | `llama3.2:1b` | Modèle utilisé | — |
+| `AI_ENABLED` | `true` | Active le commentateur IA | `false` si pas de LM Studio |
+| `LMSTUDIO_URL` | `http://localhost:1234` | URL du serveur local LM Studio | si distant |
+| `LMSTUDIO_MODEL` | `google/gemma-4-e2b` | Identifiant du modèle chargé | — |
 | `AI_TIMEOUT_MS` | `1500` | Au-delà → phrase de secours | — |
 
 Générer un `JWT_SECRET` fort :
@@ -143,13 +143,16 @@ même localStorage), créez un second compte et rejoignez avec le code de room.
 
 ## Commentateur IA (optionnel)
 
-```bash
-ollama pull llama3.2:1b     # une seule fois
-ollama serve                # si pas déjà lancé en service
-```
+1. Installer [LM Studio](https://lmstudio.ai) et télécharger le modèle
+   **`google/gemma-4-e2b`** (onglet *Discover*).
+2. Démarrer le serveur local (onglet *Developer* → **Start Server**, ou en
+   CLI : `lms server start`) — il écoute sur `http://localhost:1234` et expose
+   une API compatible OpenAI (`/v1/chat/completions`).
+3. Charger le modèle dans LM Studio (il doit apparaître dans
+   `GET http://localhost:1234/v1/models`).
 
-Rien d'autre à configurer : le backend appelle Ollama sur `OLLAMA_URL`. Si le
-modèle est trop lent (> `AI_TIMEOUT_MS`) ou Ollama absent, des phrases
+Rien d'autre à configurer : le backend appelle LM Studio sur `LMSTUDIO_URL`.
+Si le modèle est trop lent (> `AI_TIMEOUT_MS`) ou LM Studio absent, des phrases
 pré-écrites prennent le relais — **le jeu ne dépend jamais de l'IA**. Pour
 désactiver complètement : `AI_ENABLED=false` dans `server/.env`.
 
@@ -235,7 +238,7 @@ Détails de l'authentification : [docs/authentification.md](docs/authentificatio
 | Le front affiche « Erreur réseau » partout | `VITE_API_URL` absent ou faux dans `client/.env` | Corriger puis **redémarrer** `npm run dev` (variables lues au démarrage) |
 | Erreurs CORS dans la console navigateur | `CLIENT_ORIGIN` ≠ URL réelle du front | Aligner `CLIENT_ORIGIN` dans `server/.env` |
 | Retour à `/login` inattendu | Token expiré (`JWT_EXPIRES_IN`) | Comportement normal : se reconnecter |
-| Pas de commentaires IA | Ollama absent/lent | Normal : phrases de secours ; voir [Commentateur IA](#commentateur-ia-optionnel) |
+| Pas de commentaires IA | LM Studio absent/lent, ou modèle non chargé | Normal : phrases de secours ; voir [Commentateur IA](#commentateur-ia-optionnel) |
 | Le schéma SQL ne s'importe pas | Le volume MySQL existe déjà | `docker compose down -v && docker compose up -d` |
 | Port 3306 déjà utilisé | MySQL natif déjà installé | Changer le mapping dans `docker-compose.yml` + `DB_PORT` |
 

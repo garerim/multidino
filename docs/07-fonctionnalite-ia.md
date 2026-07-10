@@ -71,7 +71,7 @@ Worker throttlé (1 commentaire / 3-5 s max)
 Construction du prompt (snapshot + événement)
      │
      ▼
-Appel API Ollama (POST http://localhost:11434/api/generate)
+Appel API LM Studio (POST http://localhost:1234/v1/chat/completions)
      │
      ├─ réponse à temps ──► texte du commentaire
      │
@@ -93,28 +93,28 @@ C'est le point critique d'une feature temps réel avec un LLM local. Quatre gard
 | **Throttling** | Au minimum 3 à 5 s entre deux commentaires, pour ne pas saturer le modèle ni spammer l'écran |
 | **Debounce par priorité** | Si plusieurs événements arrivent dans la fenêtre, on ne commente que le plus important (une élimination prime sur un palier de vitesse) |
 | **Prompt court + `max_tokens` bas** | Réponse limitée à 1-2 phrases (~60 tokens) pour réduire le temps de génération |
-| **Fallback de secours** | Si Ollama dépasse un timeout (ex : 1,5 s) ou échoue, on diffuse une phrase pré-écrite tirée d'une banque par type d'événement. La feature ne casse jamais. |
+| **Fallback de secours** | Si LM Studio dépasse un timeout (ex : 1,5 s) ou échoue, on diffuse une phrase pré-écrite tirée d'une banque par type d'événement. La feature ne casse jamais. |
 
 ## Choix technique
 
 ### Modèle utilisé
 
-**Ollama** avec un **modèle léger** exécuté côté backend — par exemple `llama3.2:1b` ou `qwen2.5:0.5b`.
+**LM Studio** avec le modèle léger **`google/gemma-4-e2b`**, exécuté en local et exposé au backend via le serveur local de LM Studio (API compatible OpenAI, port 1234).
 
-> ⚠️ **Latence** : sur un hébergement sans GPU (ex : Railway), un modèle 7B serait trop lent (plusieurs secondes) pour du temps réel. On privilégie donc un **petit modèle** (< 2B) et le **fallback** ci-dessus. Alternative si besoin de plus de réactivité : basculer les appels vers une API cloud rapide tout en gardant le même flux.
+> ⚠️ **Latence** : sur une machine sans GPU, un modèle 7B+ serait trop lent (plusieurs secondes) pour du temps réel. On privilégie donc un **petit modèle** comme Gemma e2b et le **fallback** ci-dessus. Alternative si besoin de plus de réactivité : basculer les appels vers une API cloud rapide tout en gardant le même flux (le format OpenAI rend le changement trivial).
 
-### Pourquoi Ollama ?
+### Pourquoi LM Studio ?
 
 | Avantage | Détail |
 |---|---|
 | Gratuit | Pas de coût par requête, contrairement aux API cloud |
 | Local | Les données de partie restent sur le serveur |
-| Simple à intégrer | API REST locale compatible Node.js |
-| Modèles interchangeables | On peut tester plusieurs modèles selon le compromis vitesse/qualité |
+| API compatible OpenAI | `/v1/chat/completions` standard : intégration Node.js triviale, et bascule cloud possible sans réécrire le flux |
+| Interface graphique | Téléchargement, chargement et comparaison de modèles en quelques clics |
 
 ### Intégration
 
-L'appel à Ollama est fait **côté backend uniquement**. Le frontend ne fait qu'afficher le texte reçu via WebSocket dans le bandeau commentateur. Les commentaires sont **éphémères** (non stockés en base).
+L'appel à LM Studio est fait **côté backend uniquement** (`server/src/ai/commentator.ts`). Le frontend ne fait qu'afficher le texte reçu via WebSocket dans le bandeau commentateur. Les commentaires sont **éphémères** (non stockés en base).
 
 ## Affichage côté client
 
@@ -122,13 +122,15 @@ L'appel à Ollama est fait **côté backend uniquement**. Le frontend ne fait qu
 - **En spectateur** : le bandeau est mis en avant (plus grand), puisque c'est le contenu principal du joueur éliminé.
 - Optionnel : un petit historique scrollable des derniers commentaires de la partie.
 
-## Exemple de prompt envoyé à Ollama
+## Exemple de prompt envoyé à LM Studio
 
 ```
+[system]
 Tu es un commentateur sportif e-sport pour le jeu MultiDino (course de dinosaures
 où il faut éviter des obstacles). Commente l'événement en 1 phrase courte, fun et
 percutante. N'invente pas de faits hors du contexte fourni.
 
+[user]
 Événement : ÉLIMINATION
 Joueur éliminé : Rex (a percuté un obstacle)
 

@@ -12,10 +12,10 @@ const PRIORITY: Record<CommentaryEvent['type'], number> = {
   levelup: 1,
 };
 
-/** Délai minimal entre deux commentaires (anti-spam + soulage Ollama). */
+/** Délai minimal entre deux commentaires (anti-spam + soulage le modèle local). */
 const COOLDOWN_MS = 3500;
 
-/** Phrases de secours si Ollama est lent / indisponible. */
+/** Phrases de secours si LM Studio est lent / indisponible. */
 const FALLBACK: Record<CommentaryEvent['type'], string[]> = {
   start: ['C\'est parti pour MultiDino, que le meilleur survive !', 'Les dinos sont sur la ligne, ça démarre fort !'],
   elimination: ['Et un dino de moins, la partie se resserre !', 'Élimination brutale, il fallait sauter !'],
@@ -40,42 +40,49 @@ function pickFallback(event: CommentaryEvent): string {
   return line;
 }
 
-function buildPrompt(event: CommentaryEvent): string {
-  const lines = [
-    'Tu es un commentateur sportif e-sport pour MultiDino, une course de dinosaures',
-    'où il faut éviter des obstacles. Commente l\'événement en UNE phrase courte,',
-    'fun et percutante, en français. N\'invente pas de faits hors du contexte.',
-    '',
-    `Événement : ${event.type.toUpperCase()}`,
-  ];
+const SYSTEM_PROMPT = [
+  'Tu es un commentateur sportif e-sport pour MultiDino, une course de dinosaures',
+  'où il faut éviter des obstacles. Commente l\'événement en UNE phrase courte,',
+  'fun et percutante, en français. N\'invente pas de faits hors du contexte.',
+].join('\n');
+
+function buildUserPrompt(event: CommentaryEvent): string {
+  const lines = [`Événement : ${event.type.toUpperCase()}`];
   if (event.subject) lines.push(`Joueur concerné : ${event.subject}`);
   lines.push(`Survivants restants : ${event.survivors.join(', ') || 'aucun'}`);
   lines.push(`Palier de vitesse : ${event.level} / 10`);
   return lines.join('\n');
 }
 
-async function callOllama(event: CommentaryEvent): Promise<string | null> {
+/** Appelle LM Studio via son API compatible OpenAI (/v1/chat/completions). */
+async function callLmStudio(event: CommentaryEvent): Promise<string | null> {
   if (!config.ai.enabled) return null;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), config.ai.timeoutMs);
   try {
-    const res = await fetch(`${config.ai.ollamaUrl}/api/generate`, {
+    const res = await fetch(`${config.ai.lmStudioUrl}/v1/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: config.ai.model,
-        prompt: buildPrompt(event),
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'user', content: buildUserPrompt(event) },
+        ],
+        max_tokens: 60,
+        temperature: 0.9,
         stream: false,
-        options: { num_predict: 60, temperature: 0.9 },
       }),
       signal: controller.signal,
     });
     if (!res.ok) return null;
-    const data = (await res.json()) as { response?: string };
-    const text = data.response?.trim();
+    const data = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const text = data.choices?.[0]?.message?.content?.trim();
     return text && text.length > 0 ? text : null;
   } catch {
-    return null; // timeout ou Ollama indisponible → fallback
+    return null; // timeout ou LM Studio indisponible → fallback
   } finally {
     clearTimeout(timeout);
   }
@@ -122,7 +129,7 @@ export class Commentator {
 
     this.cooldownUntil = Date.now() + COOLDOWN_MS;
 
-    const text = (await callOllama(event)) ?? pickFallback(event);
+    const text = (await callLmStudio(event)) ?? pickFallback(event);
     if (this.stopped) return;
     this.broadcast({ id: randomUUID(), text, at: Date.now() });
 

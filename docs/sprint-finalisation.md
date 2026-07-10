@@ -29,7 +29,7 @@ de la séance 10 (avec support de présentation).
 
 Aucun bloquant identifié : le parcours complet (inscription → room → partie →
 résultats → stats) fonctionne de bout en bout. Les dépendances externes à
-risque (Ollama) sont non bloquantes par construction (fallback + `AI_ENABLED=false`).
+risque (LM Studio) sont non bloquantes par construction (fallback + `AI_ENABLED=false`).
 
 ## 2. Priorisation MoSCoW (avant playtest séance 10)
 
@@ -89,7 +89,7 @@ Scénarios critiques rejoués avant le playtest (grille : cas → résultat atte
 | T6 | Partie à 2 : un joueur ferme l'onglet en pleine partie | Forfait immédiat, la partie continue pour l'autre |
 | T7 | Fin de partie | Résultats affichés partout, stats/classement mis à jour |
 | T8 | Rematch | Nouvelle partie propre (état purgé) |
-| T9 | Ollama coupé | Commentaires fallback, zéro impact gameplay |
+| T9 | LM Studio coupé | Commentaires fallback, zéro impact gameplay |
 | T10 | Solo : mort du joueur | Fin de partie immédiate, pas de victoire comptée |
 
 ## 5. Préparation du playtest (séance 10)
