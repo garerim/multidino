@@ -10,9 +10,9 @@ Revue des trois questions de la fiche d'activité, au regard du code du repo :
 
 | Question | Réponse | Détail |
 |---|---|---|
-| Auth terminée ? | ✅ Oui | Register/login JWT, bcrypt, middleware `requireAuth`, routes protégées, expiration et déconnexion gérées — voir [08-authentification.md](08-authentification.md) |
-| Affichage des données dynamiques fonctionnel ? | ✅ Oui | Classement, statistiques joueur, profil : tout vient de l'API (aucune donnée en dur) — voir [09-gestion-etats.md](09-gestion-etats.md) |
-| Gestion d'état fonctionnelle ? | ✅ Oui | loading / success / empty / error sur chaque flux HTTP, acks typés `ok/error` et état piloté par le serveur sur le temps réel — voir [09-gestion-etats.md](09-gestion-etats.md) |
+| Auth terminée ? | ✅ Oui | Register/login JWT, bcrypt, middleware `requireAuth`, routes protégées, expiration et déconnexion gérées — voir [authentification.md](authentification.md) |
+| Affichage des données dynamiques fonctionnel ? | ✅ Oui | Classement, statistiques joueur, profil : tout vient de l'API (aucune donnée en dur) — voir [gestion-etats.md](gestion-etats.md) |
+| Gestion d'état fonctionnelle ? | ✅ Oui | loading / success / empty / error sur chaque flux HTTP, acks typés `ok/error` et état piloté par le serveur sur le temps réel — voir [gestion-etats.md](gestion-etats.md) |
 
 Les fonctionnalités **critiques** étant en place, la priorité de la séance s'est
 portée sur la **qualité de l'expérience de jeu** (le cœur du projet, et ce qui se

@@ -27,7 +27,7 @@ menées, gains mesurés.
 
 ### Architecture (organisation, redondances, code inutile)
 
-- ✅ Bonne séparation en couches (voir [09-gestion-etats.md](09-gestion-etats.md)) :
+- ✅ Bonne séparation en couches (voir [gestion-etats.md](gestion-etats.md)) :
   `lib/` (accès API), `context/`, `hooks/`, `pages/` côté client ; un dossier par
   entité avec `routes` / `repo` côté serveur ; types partagés dans `shared/types.ts`.
 - Pas de code mort identifié ; pas de duplication significative (le wrapper

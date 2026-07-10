@@ -10,12 +10,12 @@ de la séance 10 (avec support de présentation).
 
 | Fonctionnalité | Référence |
 |---|---|
-| Authentification complète (register/login JWT, routes protégées, expiration, logout) | [08-authentification.md](08-authentification.md) |
-| Gestion d'états sur tous les flux (loading / success / empty / error) | [09-gestion-etats.md](09-gestion-etats.md) |
+| Authentification complète (register/login JWT, routes protégées, expiration, logout) | [authentification.md](authentification.md) |
+| Gestion d'états sur tous les flux (loading / success / empty / error) | [gestion-etats.md](gestion-etats.md) |
 | Jeu temps réel : rooms, ready-check, partie multijoueur, serveur autoritaire 30 ticks/s | `server/src/game/`, `server/src/rooms/` |
 | Classement global et statistiques joueur persistés | `server/src/stats/` |
 | Chat de room, commentateur IA avec fallback, rematch, mode solo | `server/src/chat/`, `server/src/ai/` |
-| Optimisations mesurées (code splitting, insert groupé) | [11-audit-optimisations.md](11-audit-optimisations.md) |
+| Optimisations mesurées (code splitting, insert groupé) | [audit-optimisations.md](audit-optimisations.md) |
 
 ### À finaliser / corriger 🔧
 
@@ -96,7 +96,7 @@ Scénarios critiques rejoués avant le playtest (grille : cas → résultat atte
 
 - **Setup** : 2 postes minimum (+ un smartphone en spectateur si possible),
   base pré-remplie avec 2 comptes de test, checklist de démarrage de
-  [10-ameliorations-et-demo.md](10-ameliorations-et-demo.md).
+  [ameliorations-et-demo.md](ameliorations-et-demo.md).
 - **Scénarios testeurs** : (a) créer un compte et rejoindre une room par code ;
   (b) enchaîner 2 parties avec rematch ; (c) jouer une partie à 3-4.
 - **Objectifs mesurables** : zéro crash sur la session ; temps « arrivée →
@@ -113,7 +113,7 @@ Scénarios critiques rejoués avant le playtest (grille : cas → résultat atte
 Livrable : **`MultiDino-presentation.pptx`** (racine du repo) — concept du jeu,
 architecture, choix techniques, démo et bilan du sprint. Plan d'entraînement :
 une répétition chronométrée (5 min), en gardant la démo live pour la fin et
-les plans de secours de [10-ameliorations-et-demo.md](10-ameliorations-et-demo.md)
+les plans de secours de [ameliorations-et-demo.md](ameliorations-et-demo.md)
 sous la main.
 
 ## 7. Cohérence objectifs fixés / atteints (sprint report)
@@ -126,4 +126,4 @@ sous la main.
 | Support de présentation | ✅ Slides livrées dans le repo |
 
 Les Could reportés (§2) sont assumés : ils n'apportaient rien au playtest et
-restent tracés comme dette maîtrisée dans [11-audit-optimisations.md](11-audit-optimisations.md).
+restent tracés comme dette maîtrisée dans [audit-optimisations.md](audit-optimisations.md).
